@@ -36,6 +36,14 @@ export default function useAppDb() {
     return drizzleDb.insert(timesheets).values(entry).execute();
   };
 
+  const updateEntry = (entry: Timesheet) => {
+    return drizzleDb
+      .update(timesheets)
+      .set(entry)
+      .where(eq(timesheets.id, entry.id))
+      .execute();
+  };
+
   const getEntry = (entry: Partial<Timesheet>) => {
     return drizzleDb
       .select()
@@ -57,5 +65,5 @@ export default function useAppDb() {
       });
   };
 
-  return { saveEntry, clearAll, getEntry, timesheetRows, newestTimesheetRow };
+  return { saveEntry, clearAll, getEntry, updateEntry, timesheetRows, newestTimesheetRow };
 }

@@ -17,7 +17,14 @@ export default function TimesheetExample() {
   const [queryItem, setQueryItem] = useState<Partial<Timesheet>>();
   const [queryResult, setQueryResult] = useState<Timesheet>();
 
-  const { clearAll, saveEntry, getEntry, timesheetRows, newestTimesheetRow } = useAppDb();
+  const {
+    clearAll,
+    saveEntry,
+    getEntry,
+    updateEntry,
+    timesheetRows,
+    newestTimesheetRow,
+  } = useAppDb();
 
   const addSample = () => {
     const now = Date.now();
@@ -47,9 +54,24 @@ export default function TimesheetExample() {
     });
   };
 
+  const updateEntryClick = () => {
+    if (!queryItem || !startTs) return Alert.alert("data is required");
+    updateEntry({
+      id: queryItem.id!,
+      start: startTs,
+      end: endTs,
+    }).catch(Alert.alert);
+  };
+
   const queryEntryClick = () => {
     if (!queryItem) return Alert.alert("data is required");
-    getEntry(queryItem).then(setQueryResult).catch(Alert.alert);
+    getEntry(queryItem)
+      .then((item) => {
+        setQueryResult(item);
+        setStartTs(item.start);
+        setEndTs(item.end);
+      })
+      .catch(Alert.alert);
   };
 
   return (
@@ -101,11 +123,25 @@ export default function TimesheetExample() {
               onChangeText={(val) => !isNaN(+val) && setQueryItem({ id: +val })}
             ></TextInput>
           </View>
-          <Button
-            title="Search entry"
-            onPress={queryEntryClick}
-            disabled={!queryItem}
-          />
+          <View
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flexGrow: 0,
+              flexShrink: 1,
+            }}
+          >
+            <Button
+              title="Search entry"
+              onPress={queryEntryClick}
+              disabled={!queryItem}
+            />
+            <Button
+              title="Update entry"
+              onPress={updateEntryClick}
+              disabled={!queryResult}
+            />
+          </View>
         </View>
         {queryResult && (
           <View
@@ -127,9 +163,10 @@ export default function TimesheetExample() {
         )}
       </View>
 
-      {newestTimesheetRow && <View style={{ marginBottom: 12 }}>
-        <Text style={{ fontWeight: "600" }}>Latest entry</Text>
-        <View
+      {newestTimesheetRow && (
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ fontWeight: "600" }}>Latest entry</Text>
+          <View
             style={{
               paddingVertical: 8,
               borderBottomWidth: 1,
@@ -137,7 +174,9 @@ export default function TimesheetExample() {
             }}
           >
             <Text>ID: {newestTimesheetRow.id}</Text>
-            <Text>Start: {new Date(newestTimesheetRow.start).toLocaleString()}</Text>
+            <Text>
+              Start: {new Date(newestTimesheetRow.start).toLocaleString()}
+            </Text>
             <Text>
               End:{" "}
               {newestTimesheetRow.end
@@ -145,8 +184,8 @@ export default function TimesheetExample() {
                 : "—"}
             </Text>
           </View>
-
-      </View>}
+        </View>
+      )}
 
       <View style={{ marginBottom: 12 }}>
         <Text style={{ fontWeight: "600" }}>Quick actions</Text>
