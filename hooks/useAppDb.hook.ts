@@ -1,7 +1,8 @@
 import * as schema from "@/db/schema/index";
 import { Timesheet, timesheets } from "@/db/schema/timesheets";
 import { drizzle, useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { sql } from "drizzle-orm/sql";
+import { and, eq, sql } from "drizzle-orm/sql";
+import { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { useSQLiteContext } from "expo-sqlite";
 
 export default function useAppDb() {
@@ -25,5 +26,26 @@ export default function useAppDb() {
     return drizzleDb.insert(timesheets).values(entry).execute();
   };
 
-  return { saveEntry, clearAll, timesheetRows };
+  const getEntry = (entry: Partial<Timesheet>) => {
+    return drizzleDb
+      .select()
+      .from(timesheets)
+      .where(
+        and(
+          ...Object.keys(entry).map((key) =>
+            eq(
+              timesheets[key as keyof Timesheet] as SQLiteColumn,
+              entry[key as keyof Timesheet]
+            )
+          )
+        )
+      )
+      .execute()
+      .then(([res]) => {
+        if (res) return res;
+        throw "Item not found";
+      });
+  };
+
+  return { saveEntry, clearAll, getEntry, timesheetRows };
 }

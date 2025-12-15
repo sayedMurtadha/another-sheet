@@ -1,12 +1,23 @@
+import { Timesheet } from "@/db/schema/timesheets";
 import useAppDb from "@/hooks/useAppDb.hook";
 import React, { useState } from "react";
-import { Alert, Button, FlatList, ScrollView, Text, View } from "react-native";
+import {
+  Alert,
+  Button,
+  FlatList,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 export default function TimesheetExample() {
   const [startTs, setStartTs] = useState<number | null>(null);
   const [endTs, setEndTs] = useState<number | null>(null);
+  const [queryItem, setQueryItem] = useState<Partial<Timesheet>>();
+  const [queryResult, setQueryResult] = useState<Timesheet>();
 
-  const { clearAll, saveEntry, timesheetRows } = useAppDb();
+  const { clearAll, saveEntry, getEntry, timesheetRows } = useAppDb();
 
   const addSample = () => {
     const now = Date.now();
@@ -34,6 +45,11 @@ export default function TimesheetExample() {
       start: startTs,
       end: endTs,
     });
+  };
+
+  const queryEntryClick = () => {
+    if (!queryItem) return Alert.alert("data is required");
+    getEntry(queryItem).then(setQueryResult).catch(Alert.alert);
   };
 
   return (
@@ -64,6 +80,51 @@ export default function TimesheetExample() {
         <View style={{ marginTop: 10 }}>
           <Button title="Save Entry" onPress={saveEntryClick} />
         </View>
+      </View>
+
+      <View style={{ marginBottom: 12 }}>
+        <Text style={{ fontWeight: "600" }}>Query entry</Text>
+        <View style={{ flexDirection: "row", marginTop: 8, gap: 8 }}>
+          <View
+            style={{
+              flexDirection: "column",
+              marginTop: 8,
+              gap: 8,
+              justifyContent: "space-around",
+              flexGrow: 1,
+            }}
+          >
+            <Text>Id</Text>
+            <TextInput
+              keyboardType="numeric"
+              style={{ backgroundColor: "#bedaffff" }}
+              onChangeText={(val) => !isNaN(+val) && setQueryItem({ id: +val })}
+            ></TextInput>
+          </View>
+          <Button
+            title="Search entry"
+            onPress={queryEntryClick}
+            disabled={!queryItem}
+          />
+        </View>
+        {queryResult && (
+          <View
+            style={{
+              paddingVertical: 8,
+              borderBottomWidth: 1,
+              borderColor: "#eee",
+            }}
+          >
+            <Text>ID: {queryResult.id}</Text>
+            <Text>Start: {new Date(queryResult.start).toLocaleString()}</Text>
+            <Text>
+              End:{" "}
+              {queryResult.end
+                ? new Date(queryResult.end).toLocaleString()
+                : "—"}
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={{ marginBottom: 12 }}>
