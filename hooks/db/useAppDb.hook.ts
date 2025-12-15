@@ -65,5 +65,12 @@ export default function useAppDb() {
       });
   };
 
-  return { saveEntry, clearAll, getEntry, updateEntry, timesheetRows, newestTimesheetRow };
+  return {
+    saveEntry,
+    clearAll,
+    getEntry,
+    updateEntry,
+    timesheetRows,
+    newestTimesheetRow,
+  };
 }
