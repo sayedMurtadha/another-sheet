@@ -1,34 +1,19 @@
-import * as schema from "@/db/schema/index";
-import { timesheets } from "@/db/schema/timesheets";
-import { drizzle, useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { useSQLiteContext } from "expo-sqlite";
+import useAppDb from "@/hooks/useAppDb.hook";
 import React, { useState } from "react";
 import { Alert, Button, FlatList, ScrollView, Text, View } from "react-native";
 
 export default function TimesheetExample() {
-  const _db = useSQLiteContext();
-  const drizzleDb = drizzle(_db, { schema });
-
   const [startTs, setStartTs] = useState<number | null>(null);
   const [endTs, setEndTs] = useState<number | null>(null);
 
-  const { data: timesheetRows } = useLiveQuery(
-    drizzleDb.select().from(timesheets)
-  );
+  const { clearAll, saveEntry, timesheetRows } = useAppDb();
 
   const addSample = () => {
     const now = Date.now();
-    drizzleDb
-      .insert(timesheets)
-      .values({
-        start: now,
-        end: now + 1000 * 60 * 60,
-      })
-      .execute();
-  };
-
-  const clearAll = () => {
-    drizzleDb.delete(timesheets).execute();
+    saveEntry({
+      start: now,
+      end: now + 1000 * 60 * 60,
+    });
   };
 
   const setStartNow = () => setStartTs(Date.now());
@@ -38,20 +23,17 @@ export default function TimesheetExample() {
     setEndTs(null);
   };
 
-  const saveEntry = () => {
+  const saveEntryClick = () => {
     if (!startTs)
       return Alert.alert(
         "Start time required",
         'Tap "Set Start Now" before saving or use Add sample.'
       );
 
-    drizzleDb
-      .insert(timesheets)
-      .values({
-        start: startTs,
-        end: endTs,
-      })
-      .execute();
+    saveEntry({
+      start: startTs,
+      end: endTs,
+    });
   };
 
   return (
@@ -80,7 +62,7 @@ export default function TimesheetExample() {
         </View>
 
         <View style={{ marginTop: 10 }}>
-          <Button title="Save Entry" onPress={saveEntry} />
+          <Button title="Save Entry" onPress={saveEntryClick} />
         </View>
       </View>
 
