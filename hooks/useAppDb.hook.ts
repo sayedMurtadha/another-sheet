@@ -1,17 +1,27 @@
 import * as schema from "@/db/schema/index";
 import { Timesheet, timesheets } from "@/db/schema/timesheets";
 import { drizzle, useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { and, eq, sql } from "drizzle-orm/sql";
+import { and, desc, eq, sql } from "drizzle-orm/sql";
 import { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { useSQLiteContext } from "expo-sqlite";
 
 export default function useAppDb() {
   const _db = useSQLiteContext();
   const drizzleDb = drizzle(_db, { schema });
+  const selectQueryAllRows = drizzleDb
+    .select()
+    .from(timesheets)
+    .orderBy(desc(timesheets.id));
+  const { data: timesheetRows = undefined } = useLiveQuery(selectQueryAllRows);
 
-  const { data: timesheetRows } = useLiveQuery(
-    drizzleDb.select().from(timesheets)
-  );
+  const selectQueryLatestRow = drizzleDb
+    .select()
+    .from(timesheets)
+    .orderBy(desc(timesheets.id))
+    .limit(1);
+  const {
+    data: [newestTimesheetRow = undefined],
+  } = useLiveQuery(selectQueryLatestRow);
 
   const clearAll = () => {
     // Added where clause to prevent optimization causing live query not to update
@@ -47,5 +57,5 @@ export default function useAppDb() {
       });
   };
 
-  return { saveEntry, clearAll, getEntry, timesheetRows };
+  return { saveEntry, clearAll, getEntry, timesheetRows, newestTimesheetRow };
 }

@@ -17,7 +17,7 @@ export default function TimesheetExample() {
   const [queryItem, setQueryItem] = useState<Partial<Timesheet>>();
   const [queryResult, setQueryResult] = useState<Timesheet>();
 
-  const { clearAll, saveEntry, getEntry, timesheetRows } = useAppDb();
+  const { clearAll, saveEntry, getEntry, timesheetRows, newestTimesheetRow } = useAppDb();
 
   const addSample = () => {
     const now = Date.now();
@@ -126,6 +126,27 @@ export default function TimesheetExample() {
           </View>
         )}
       </View>
+
+      {newestTimesheetRow && <View style={{ marginBottom: 12 }}>
+        <Text style={{ fontWeight: "600" }}>Latest entry</Text>
+        <View
+            style={{
+              paddingVertical: 8,
+              borderBottomWidth: 1,
+              borderColor: "#eee",
+            }}
+          >
+            <Text>ID: {newestTimesheetRow.id}</Text>
+            <Text>Start: {new Date(newestTimesheetRow.start).toLocaleString()}</Text>
+            <Text>
+              End:{" "}
+              {newestTimesheetRow.end
+                ? new Date(newestTimesheetRow.end).toLocaleString()
+                : "—"}
+            </Text>
+          </View>
+
+      </View>}
 
       <View style={{ marginBottom: 12 }}>
         <Text style={{ fontWeight: "600" }}>Quick actions</Text>
