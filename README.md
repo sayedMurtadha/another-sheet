@@ -4,6 +4,30 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 ## Get started
 
+Database example (expo-sqlite)
+--------------------------------
+
+This project includes a small example of using `expo-sqlite` with migrations and a simple timesheet table.
+
+- DB helper: `app/db/index.ts` — opens the DB, runs migrations (using `PRAGMA user_version`) and exposes helpers: `openAndMigrate`, `addTimesheet`, `getTimesheets`, `clearTimesheets`.
+- Example screen: `app/screens/TimesheetExample.tsx` — demonstrates adding a sample timesheet, listing entries, and clearing the table.
+
+To try it in the app, import and mount the `TimesheetExample` component in your navigator or `app/index.tsx`.
+
+Example quick commands (from project root):
+
+```bash
+# start Expo
+npm start
+
+# If you want to run in Android emulator
+npm run android
+```
+
+Notes:
+- Migrations live in `app/db/index.ts` as an array. Add a new migration object with a higher `version` and SQL statements to evolve schema safely.
+- The helper uses `PRAGMA user_version` so SQLite remembers the current schema version.
+
 1. Install dependencies
 
    ```bash

@@ -1,4 +1,6 @@
-import { Text, View } from "react-native";
+import { Button } from "@react-navigation/elements";
+import { router } from "expo-router";
+import { View } from "react-native";
 
 export default function Index() {
   return (
@@ -9,7 +11,9 @@ export default function Index() {
         alignItems: "center",
       }}
     >
-      <Text>Edit app/index.tsx to edit this screen.</Text>
+      <Button onPress={() => router.navigate("/screens/TimesheetExample")}>
+        Open example
+      </Button>
     </View>
   );
 }
