@@ -1,3 +1,4 @@
+import { ThemedText } from "@/components/themed-text";
 import { Timesheet } from "@/db/schema/timesheets";
 import useAppDb from "@/hooks/db/useAppDb.hook";
 import React, { useState } from "react";
@@ -6,9 +7,8 @@ import {
   Button,
   FlatList,
   ScrollView,
-  Text,
   TextInput,
-  View,
+  View
 } from "react-native";
 
 export default function TimesheetExample() {
@@ -79,12 +79,12 @@ export default function TimesheetExample() {
       style={{ flex: 1, padding: 16 }}
       contentContainerStyle={{ paddingBottom: 40 }}
     >
-      <Text style={{ fontSize: 18, marginBottom: 8 }}>
+      <ThemedText style={{ fontSize: 18, marginBottom: 8 }}>
         Timesheet DB Example
-      </Text>
+      </ThemedText>
 
       <View style={{ marginBottom: 12 }}>
-        <Text style={{ fontWeight: "600" }}>Manual entry</Text>
+        <ThemedText style={{ fontWeight: "600" }}>Manual entry</ThemedText>
 
         <View style={{ flexDirection: "row", marginTop: 8, gap: 8 }}>
           <Button title="Set Start Now" onPress={setStartNow} />
@@ -93,10 +93,10 @@ export default function TimesheetExample() {
         </View>
 
         <View style={{ marginTop: 8 }}>
-          <Text>
+          <ThemedText>
             Start: {startTs ? new Date(startTs).toLocaleString() : "—"}
-          </Text>
-          <Text>End: {endTs ? new Date(endTs).toLocaleString() : "—"}</Text>
+          </ThemedText>
+          <ThemedText>End: {endTs ? new Date(endTs).toLocaleString() : "—"}</ThemedText>
         </View>
 
         <View style={{ marginTop: 10 }}>
@@ -105,7 +105,7 @@ export default function TimesheetExample() {
       </View>
 
       <View style={{ marginBottom: 12 }}>
-        <Text style={{ fontWeight: "600" }}>Query entry</Text>
+        <ThemedText style={{ fontWeight: "600" }}>Query entry</ThemedText>
         <View style={{ flexDirection: "row", marginTop: 8, gap: 8 }}>
           <View
             style={{
@@ -116,7 +116,7 @@ export default function TimesheetExample() {
               flexGrow: 1,
             }}
           >
-            <Text>Id</Text>
+            <ThemedText>Id</ThemedText>
             <TextInput
               keyboardType="numeric"
               style={{ backgroundColor: "#bedaffff" }}
@@ -151,21 +151,21 @@ export default function TimesheetExample() {
               borderColor: "#eee",
             }}
           >
-            <Text>ID: {queryResult.id}</Text>
-            <Text>Start: {new Date(queryResult.start).toLocaleString()}</Text>
-            <Text>
+            <ThemedText>ID: {queryResult.id}</ThemedText>
+            <ThemedText>Start: {new Date(queryResult.start).toLocaleString()}</ThemedText>
+            <ThemedText>
               End:{" "}
               {queryResult.end
                 ? new Date(queryResult.end).toLocaleString()
                 : "—"}
-            </Text>
+            </ThemedText>
           </View>
         )}
       </View>
 
       {newestTimesheetRow && (
         <View style={{ marginBottom: 12 }}>
-          <Text style={{ fontWeight: "600" }}>Latest entry</Text>
+          <ThemedText style={{ fontWeight: "600" }}>Latest entry</ThemedText>
           <View
             style={{
               paddingVertical: 8,
@@ -173,22 +173,22 @@ export default function TimesheetExample() {
               borderColor: "#eee",
             }}
           >
-            <Text>ID: {newestTimesheetRow.id}</Text>
-            <Text>
+            <ThemedText>ID: {newestTimesheetRow.id}</ThemedText>
+            <ThemedText>
               Start: {new Date(newestTimesheetRow.start).toLocaleString()}
-            </Text>
-            <Text>
+            </ThemedText>
+            <ThemedText>
               End:{" "}
               {newestTimesheetRow.end
                 ? new Date(newestTimesheetRow.end).toLocaleString()
                 : "—"}
-            </Text>
+            </ThemedText>
           </View>
         </View>
       )}
 
       <View style={{ marginBottom: 12 }}>
-        <Text style={{ fontWeight: "600" }}>Quick actions</Text>
+        <ThemedText style={{ fontWeight: "600" }}>Quick actions</ThemedText>
         <View style={{ flexDirection: "row", marginTop: 8, gap: 8 }}>
           <Button title="Add sample" onPress={addSample} />
           <Button title="Clear DB" onPress={clearAll} />
@@ -206,11 +206,11 @@ export default function TimesheetExample() {
               borderColor: "#eee",
             }}
           >
-            <Text>ID: {item.id}</Text>
-            <Text>Start: {new Date(item.start).toLocaleString()}</Text>
-            <Text>
+            <ThemedText>ID: {item.id}</ThemedText>
+            <ThemedText>Start: {new Date(item.start).toLocaleString()}</ThemedText>
+            <ThemedText>
               End: {item.end ? new Date(item.end).toLocaleString() : "—"}
-            </Text>
+            </ThemedText>
           </View>
         )}
       />

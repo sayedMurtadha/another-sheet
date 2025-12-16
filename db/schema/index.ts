@@ -1,3 +1,1 @@
-import * as timesheets from "./timesheets";
-
-export { timesheets };
+export * as timesheets from "./timesheets";
