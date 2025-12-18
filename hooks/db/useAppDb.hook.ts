@@ -1,16 +1,26 @@
 import * as schema from "@/db/schema/index";
 import { Timesheet, timesheets } from "@/db/schema/timesheets";
 import { drizzle, useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { and, desc, eq, sql } from "drizzle-orm/sql";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm/sql";
 import { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { useSQLiteContext } from "expo-sqlite";
 
-export default function useAppDb() {
+interface DbFilter {
+  startDate?: Date;
+  endDate?: Date;
+}
+export default function useAppDb(filter: DbFilter | undefined = undefined) {
   const _db = useSQLiteContext();
   const drizzleDb = drizzle(_db, { schema });
   const selectQueryAllRows = drizzleDb
     .select()
     .from(timesheets)
+    .where(
+      and(
+        filter?.startDate && gte(timesheets.start, filter?.startDate.getTime()),
+        filter?.endDate && lt(timesheets.end, filter?.endDate.getTime())
+      )
+    )
     .orderBy(desc(timesheets.id));
   const { data: timesheetRows = undefined } = useLiveQuery(selectQueryAllRows);
 
