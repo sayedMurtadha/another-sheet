@@ -191,7 +191,6 @@ export default function TimesheetExample() {
         <ThemedText style={{ fontWeight: "600" }}>Quick actions</ThemedText>
         <View style={{ flexDirection: "row", marginTop: 8, gap: 8 }}>
           <Button title="Add sample" onPress={addSample} />
-          <Button title="Clear DB" onPress={clearAll} />
         </View>
       </View>
 
