@@ -2,9 +2,18 @@ import { Timesheet } from "@/db/schema/timesheets";
 import useAppDb from "@/hooks/db/useAppDb.hook";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useEffect, useState } from "react";
-import { Alert, Button, Modal, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ThemedText } from "../themed-text";
 import { ThemedView } from "../themed-view";
+import { IconSymbol } from "../ui/icon-symbol";
 
 export default function ManualEntryModalScreen({
   visible,
@@ -45,6 +54,28 @@ export default function ManualEntryModalScreen({
         endAt?.getSeconds() ?? 0,
       )
     : null;
+  const durationMs =
+    startTimestamp !== null && endTimestamp !== null
+      ? Math.max(0, endTimestamp - startTimestamp)
+      : null;
+  const durationLabel =
+    durationMs === null
+      ? "Set both times to preview duration"
+      : `${Math.floor(durationMs / 3_600_000)}h ${Math.floor(
+          (durationMs % 3_600_000) / 60_000,
+        )}m`;
+  const startIsSet = startDate !== null && startAt !== null;
+  const endIsSet = endDate !== null && endAt !== null;
+  const endIsPartial = (endDate === null) !== (endAt === null);
+  const unchangedOpenEntry =
+    entry !== undefined && !entry.end && endDate === null && endAt === null;
+  const hasRequiredTimes =
+    startIsSet && (endIsSet || unchangedOpenEntry) && !endIsPartial;
+  const endPrecedesStart =
+    startTimestamp !== null &&
+    endTimestamp !== null &&
+    endTimestamp < startTimestamp;
+  const canSave = hasRequiredTimes && !endPrecedesStart;
 
   const { saveEntry, updateEntry, deleteEntry } = useAppDb();
 
@@ -59,10 +90,7 @@ export default function ManualEntryModalScreen({
   }, [entry, visible]);
 
   const handleSaveClick = () => {
-    if (startTimestamp === null || (!entry && endTimestamp === null)) {
-      Alert.alert("Missing time", "Set a start and end time before saving.");
-      return;
-    }
+    if (!canSave || startTimestamp === null) return;
 
     const operation = entry
       ? updateEntry({
@@ -102,74 +130,150 @@ export default function ManualEntryModalScreen({
   };
 
   return (
-    <Modal visible={visible} animationType="slide">
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.content}>
-          <ThemedText type="title" style={styles.title}>
-            {entry ? "Edit Timesheet Entry" : "Add Manual Entry"}
-          </ThemedText>
-          <View style={styles.entryRow}>
-            <View style={styles.entryCell}>
-              <Button
-                title="Set Start Date"
-                onPress={setDatePickerItem.bind(null, "start")}
-              />
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={onClose}
+    >
+      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
+        <ThemedView style={styles.container}>
+          <View style={styles.header}>
+            <View style={styles.headerText}>
+              <ThemedText style={styles.eyebrow}>TIMESHEET ENTRY</ThemedText>
+              <ThemedText type="title" style={styles.title}>
+                {entry ? "Edit entry" : "Add entry"}
+              </ThemedText>
             </View>
-            <View style={styles.entryCell}>
-              <Button
-                title="Set Start Time"
-                onPress={setTimePickerItem.bind(null, "start")}
-              />
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close entry editor"
+              onPress={onClose}
+              style={styles.closeButton}
+            >
+              <IconSymbol name="xmark" size={22} color="#64747a" />
+            </Pressable>
           </View>
-          <View style={styles.entryRow}>
-            <View style={styles.entryCell}>
-              <Button
-                title="Set End Date"
-                onPress={setDatePickerItem.bind(null, "end")}
-              />
+
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <ThemedText style={styles.sectionLabel}>START</ThemedText>
+            <View style={styles.controlRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDatePickerItem("start")}
+                style={styles.dateTimeControl}
+              >
+                <IconSymbol name="calendar" size={19} color="#0a7ea4" />
+                <View style={styles.controlText}>
+                  <ThemedText style={styles.controlLabel}>Date</ThemedText>
+                  <ThemedText style={styles.controlValue}>
+                    {startDate?.toLocaleDateString() ?? "Choose date"}
+                  </ThemedText>
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setTimePickerItem("start")}
+                style={styles.dateTimeControl}
+              >
+                <IconSymbol name="clock" size={19} color="#0a7ea4" />
+                <View style={styles.controlText}>
+                  <ThemedText style={styles.controlLabel}>Time</ThemedText>
+                  <ThemedText style={styles.controlValue}>
+                    {startAt?.toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    }) ?? "Choose time"}
+                  </ThemedText>
+                </View>
+              </Pressable>
             </View>
-            <View style={styles.entryCell}>
-              <Button
-                title="Set End Time"
-                onPress={setTimePickerItem.bind(null, "end")}
-              />
+
+            <ThemedText style={styles.sectionLabel}>END</ThemedText>
+            <View style={styles.controlRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDatePickerItem("end")}
+                style={styles.dateTimeControl}
+              >
+                <IconSymbol name="calendar" size={19} color="#0a7ea4" />
+                <View style={styles.controlText}>
+                  <ThemedText style={styles.controlLabel}>Date</ThemedText>
+                  <ThemedText style={styles.controlValue}>
+                    {endDate?.toLocaleDateString() ?? "Choose date"}
+                  </ThemedText>
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setTimePickerItem("end")}
+                style={styles.dateTimeControl}
+              >
+                <IconSymbol name="clock" size={19} color="#0a7ea4" />
+                <View style={styles.controlText}>
+                  <ThemedText style={styles.controlLabel}>Time</ThemedText>
+                  <ThemedText style={styles.controlValue}>
+                    {endAt?.toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    }) ?? (entry && !entry.end ? "In progress" : "Choose time")}
+                  </ThemedText>
+                </View>
+              </Pressable>
             </View>
+
+            <View style={styles.durationPanel}>
+              <ThemedText style={styles.sectionLabel}>DURATION</ThemedText>
+              <ThemedText style={styles.durationValue}>
+                {durationLabel}
+              </ThemedText>
+            </View>
+            {endPrecedesStart && (
+              <ThemedText style={styles.validationMessage}>
+                End must be after the start.
+              </ThemedText>
+            )}
+            {!entry && endTimestamp === null && (
+              <ThemedText style={styles.hint}>
+                Set an end date and time to save a completed entry.
+              </ThemedText>
+            )}
+            {entry && !entry.end && endTimestamp === null && (
+              <ThemedText style={styles.hint}>
+                Leave the end unset to keep this session in progress.
+              </ThemedText>
+            )}
+          </ScrollView>
+
+          <View style={styles.footer}>
+            {entry && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleDeleteClick}
+                style={styles.deleteButton}
+              >
+                <IconSymbol name="trash" size={19} color="#a84037" />
+                <ThemedText style={styles.deleteText}>Delete</ThemedText>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave }}
+              disabled={!canSave}
+              onPress={handleSaveClick}
+              style={[styles.saveButton, !canSave && styles.saveButtonDisabled]}
+            >
+              <ThemedText style={styles.saveText}>
+                {entry ? "Save changes" : "Save entry"}
+              </ThemedText>
+            </Pressable>
           </View>
         </ThemedView>
-        <ThemedText type="subtitle" style={{ marginTop: 16 }}>
-          Start:{" "}
-          {`${
-            (
-              (startDate?.toLocaleDateString() ?? "") +
-              " " +
-              (startAt?.toLocaleTimeString() ?? "")
-            ).trim() || "Not set"
-          }`}
-        </ThemedText>
-        <ThemedText type="subtitle">
-          End:{" "}
-          {`${
-            (
-              (endDate?.toLocaleDateString() ?? "") +
-              " " +
-              (endAt?.toLocaleTimeString() ?? "")
-            ).trim() || "Not set"
-          }`}
-        </ThemedText>
-        <Button
-          title={entry ? "Save Changes" : "Save"}
-          onPress={handleSaveClick}
-        />
-        {entry && (
-          <Button
-            title="Delete Entry"
-            color="red"
-            onPress={handleDeleteClick}
-          />
-        )}
-        <Button title="Close" onPress={onClose} />
-      </ThemedView>
+      </SafeAreaView>
       {datePickerItem && (
         <DateTimePicker
           value={
@@ -209,24 +313,136 @@ export default function ManualEntryModalScreen({
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
   container: {
     flex: 1,
-    padding: 40,
-    gap: 10,
+    paddingHorizontal: 20,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 12,
+    paddingBottom: 20,
+  },
+  headerText: {
+    gap: 5,
+  },
+  eyebrow: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#718087",
   },
   title: {
-    marginBottom: 20,
+    fontSize: 27,
+    lineHeight: 32,
   },
-  content: {
-    flexGrow: 1,
+  closeButton: {
+    width: 42,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 21,
+    backgroundColor: "#8b929622",
   },
-  entryRow: {
-    flexDirection: "row",
-    marginTop: 8,
-    gap: 8,
-    justifyContent: "space-between",
-  },
-  entryCell: {
+  scroll: {
     flex: 1,
+  },
+  scrollContent: {
+    gap: 10,
+    paddingBottom: 24,
+  },
+  sectionLabel: {
+    marginTop: 6,
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#718087",
+  },
+  controlRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 6,
+  },
+  dateTimeControl: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 68,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "#8b929655",
+    borderRadius: 6,
+  },
+  controlText: {
+    flex: 1,
+    gap: 2,
+  },
+  controlLabel: {
+    fontSize: 11,
+    color: "#718087",
+  },
+  controlValue: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  durationPanel: {
+    marginTop: 6,
+    padding: 14,
+    gap: 4,
+    borderRadius: 6,
+    backgroundColor: "#0a7ea411",
+  },
+  durationValue: {
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  validationMessage: {
+    color: "#a84037",
+    fontSize: 14,
+  },
+  hint: {
+    color: "#718087",
+    fontSize: 13,
+  },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingTop: 12,
+    paddingBottom: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#8b929633",
+  },
+  deleteButton: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  deleteText: {
+    color: "#a84037",
+    fontWeight: "600",
+  },
+  saveButton: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 6,
+    backgroundColor: "#0a7ea4",
+  },
+  saveButtonDisabled: {
+    opacity: 0.45,
+  },
+  saveText: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "700",
   },
 });

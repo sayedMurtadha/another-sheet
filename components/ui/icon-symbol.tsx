@@ -26,6 +26,10 @@ const MAPPING = {
   pencil: "edit",
   "play.fill": "play-arrow",
   "stop.fill": "stop",
+  calendar: "calendar-today",
+  clock: "access-time",
+  xmark: "close",
+  trash: "delete-outline",
 } as IconMapping;
 
 /**
