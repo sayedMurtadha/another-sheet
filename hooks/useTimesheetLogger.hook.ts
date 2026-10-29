@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import useAppDb from "./db/useAppDb.hook";
 
 export default function useTimesheetLogger() {
-  const { newestTimesheetRow, updateEntry, saveEntry } = useAppDb();
+  const { newestTimesheetRow, timesheetRows, updateEntry, saveEntry } = useAppDb();
   const isNewLog = !newestTimesheetRow || newestTimesheetRow.end;
   const startTime = newestTimesheetRow?.start;
 
@@ -39,8 +39,8 @@ export default function useTimesheetLogger() {
       setTimeIn(
         `${String(hours).padStart(2, "0")}:${String(minutes).padStart(
           2,
-          "0"
-        )}:${String(seconds).padStart(2, "0")}`
+          "0",
+        )}:${String(seconds).padStart(2, "0")}`,
       );
     }, 1000);
 
@@ -49,5 +49,5 @@ export default function useTimesheetLogger() {
     };
   }, [startTime, isNewLog]);
 
-  return { isNewLog, startTime, timeIn, logTime };
+  return { isNewLog, startTime, timeIn, logTime, timesheetRows };
 }

@@ -1,26 +1,29 @@
-import { ThemedText } from "@/app-example/components/themed-text";
-import { ThemedView } from "@/app-example/components/themed-view";
+import { Timesheet } from "@/db/schema/timesheets";
 import useAppDb from "@/hooks/db/useAppDb.hook";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useState } from "react";
-import { Button, Modal, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Button, Modal, StyleSheet, View } from "react-native";
+import { ThemedText } from "../themed-text";
+import { ThemedView } from "../themed-view";
 
 export default function ManualEntryModalScreen({
   visible,
   onClose,
+  entry,
 }: {
   visible: boolean;
   onClose: () => void;
+  entry?: Timesheet;
 }) {
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [startAt, setStartAt] = useState<Date | null>(null);
   const [endAt, setEndAt] = useState<Date | null>(null);
   const [datePickerItem, setDatePickerItem] = useState<"start" | "end" | null>(
-    null
+    null,
   );
   const [timePickerItem, setTimePickerItem] = useState<"start" | "end" | null>(
-    null
+    null,
   );
   const startTimestamp = startDate
     ? +new Date(
@@ -29,7 +32,7 @@ export default function ManualEntryModalScreen({
         startDate.getDate(),
         startAt?.getHours() ?? 0,
         startAt?.getMinutes() ?? 0,
-        startAt?.getSeconds() ?? 0
+        startAt?.getSeconds() ?? 0,
       )
     : null;
   const endTimestamp = endDate
@@ -39,20 +42,63 @@ export default function ManualEntryModalScreen({
         endDate.getDate(),
         endAt?.getHours() ?? 0,
         endAt?.getMinutes() ?? 0,
-        endAt?.getSeconds() ?? 0
+        endAt?.getSeconds() ?? 0,
       )
     : null;
 
-  const { saveEntry } = useAppDb();
+  const { saveEntry, updateEntry, deleteEntry } = useAppDb();
+
+  useEffect(() => {
+    if (!visible) return;
+    setStartDate(entry ? new Date(entry.start) : null);
+    setEndDate(entry?.end ? new Date(entry.end) : null);
+    setStartAt(entry ? new Date(entry.start) : null);
+    setEndAt(entry?.end ? new Date(entry.end) : null);
+    setDatePickerItem(null);
+    setTimePickerItem(null);
+  }, [entry, visible]);
 
   const handleSaveClick = () => {
-    if (!startTimestamp || !endTimestamp) return;
+    if (startTimestamp === null || (!entry && endTimestamp === null)) {
+      Alert.alert("Missing time", "Set a start and end time before saving.");
+      return;
+    }
 
-    saveEntry({
-      start: startTimestamp,
-      end: endTimestamp,
+    const operation = entry
+      ? updateEntry({
+          id: entry.id,
+          start: startTimestamp,
+          end: endTimestamp,
+        })
+      : saveEntry({
+          start: startTimestamp,
+          end: endTimestamp,
+        });
+    operation.then(onClose).catch(() => {
+      Alert.alert("Save failed", "The timesheet entry could not be saved.");
     });
-    onClose();
+  };
+
+  const handleDeleteClick = () => {
+    if (!entry) return;
+    Alert.alert(
+      "Delete entry",
+      "Are you sure you want to delete this timesheet entry?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            deleteEntry(entry.id)
+              .then(onClose)
+              .catch(() => {
+                Alert.alert("Delete failed", "The entry could not be deleted.");
+              });
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -60,7 +106,7 @@ export default function ManualEntryModalScreen({
       <ThemedView style={styles.container}>
         <ThemedView style={styles.content}>
           <ThemedText type="title" style={styles.title}>
-            Add Manual Entry
+            {entry ? "Edit Timesheet Entry" : "Add Manual Entry"}
           </ThemedText>
           <View style={styles.entryRow}>
             <View style={styles.entryCell}>
@@ -111,12 +157,26 @@ export default function ManualEntryModalScreen({
             ).trim() || "Not set"
           }`}
         </ThemedText>
-        <Button title="Save" onPress={handleSaveClick} />
+        <Button
+          title={entry ? "Save Changes" : "Save"}
+          onPress={handleSaveClick}
+        />
+        {entry && (
+          <Button
+            title="Delete Entry"
+            color="red"
+            onPress={handleDeleteClick}
+          />
+        )}
         <Button title="Close" onPress={onClose} />
       </ThemedView>
       {datePickerItem && (
         <DateTimePicker
-          value={new Date()}
+          value={
+            datePickerItem === "start"
+              ? (startDate ?? new Date())
+              : (endDate ?? new Date())
+          }
           display="calendar"
           mode="date"
           onChange={(e, d) => {
@@ -129,7 +189,11 @@ export default function ManualEntryModalScreen({
       )}
       {timePickerItem && (
         <DateTimePicker
-          value={new Date()}
+          value={
+            timePickerItem === "start"
+              ? (startAt ?? new Date())
+              : (endAt ?? new Date())
+          }
           display="default"
           mode="time"
           onChange={(e, d) => {

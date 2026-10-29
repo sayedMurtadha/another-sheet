@@ -1,4 +1,4 @@
-import * as schema from "@/db/schema/index";
+import * as schema from "@/db/schema";
 import { Timesheet, timesheets } from "@/db/schema/timesheets";
 import { drizzle, useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm/sql";
@@ -18,8 +18,8 @@ export default function useAppDb(filter: DbFilter | undefined = undefined) {
     .where(
       and(
         filter?.startDate && gte(timesheets.start, filter?.startDate.getTime()),
-        filter?.endDate && lt(timesheets.end, filter?.endDate.getTime())
-      )
+        filter?.endDate && lt(timesheets.end, filter?.endDate.getTime()),
+      ),
     )
     .orderBy(desc(timesheets.id));
   const { data: timesheetRows = undefined } = useLiveQuery(selectQueryAllRows);
@@ -54,6 +54,13 @@ export default function useAppDb(filter: DbFilter | undefined = undefined) {
       .execute();
   };
 
+  const deleteEntry = (id: number) => {
+    return drizzleDb
+      .delete(timesheets)
+      .where(eq(timesheets.id, id))
+      .execute();
+  };
+
   const getEntry = (entry: Partial<Timesheet>) => {
     return drizzleDb
       .select()
@@ -63,10 +70,10 @@ export default function useAppDb(filter: DbFilter | undefined = undefined) {
           ...Object.keys(entry).map((key) =>
             eq(
               timesheets[key as keyof Timesheet] as SQLiteColumn,
-              entry[key as keyof Timesheet]
-            )
-          )
-        )
+              entry[key as keyof Timesheet],
+            ),
+          ),
+        ),
       )
       .execute()
       .then(([res]) => {
@@ -80,6 +87,7 @@ export default function useAppDb(filter: DbFilter | undefined = undefined) {
     clearAll,
     getEntry,
     updateEntry,
+    deleteEntry,
     timesheetRows,
     newestTimesheetRow,
   };

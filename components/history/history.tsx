@@ -1,8 +1,11 @@
 import { ThemedView } from "@/app-example/components/themed-view";
 import { ThemedText } from "@/components/themed-text";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Timesheet } from "@/db/schema/timesheets";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useState } from "react";
-import { Button, FlatList, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import ManualEntryModalScreen from "../settings/manualEntryModal";
 import useHistory from "./useHistory.hook";
 
 export default function History() {
@@ -17,34 +20,36 @@ export default function History() {
         Timesheet History
       </ThemedText>
 
-      <ThemedText type="subtitle">Filter</ThemedText>
-
       <ThemedView style={styles.filters}>
-        <ThemedView style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
-          <Button
-            title="Set Start Date"
+        <ThemedText style={styles.sectionLabel}>DATE RANGE</ThemedText>
+        <View style={styles.dateControls}>
+          <Pressable
+            accessibilityRole="button"
             onPress={() => setDatePickerOpened("start")}
-          />
-          <Button
-            title="Set End Date"
+            style={styles.dateControl}
+          >
+            <ThemedText style={styles.dateLabel}>FROM</ThemedText>
+            <ThemedText style={styles.dateValue}>
+              {startDate.toLocaleDateString()}
+            </ThemedText>
+          </Pressable>
+          <ThemedText style={styles.dateSeparator}>to</ThemedText>
+          <Pressable
+            accessibilityRole="button"
             onPress={() => setDatePickerOpened("end")}
-          />
-        </ThemedView>
-        {startDate && (
-          <ThemedText type="defaultSemiBold">
-            Start Date: {startDate.toLocaleDateString()}
-          </ThemedText>
-        )}
-        {endDate && (
-          <ThemedText type="defaultSemiBold">
-            End Date: {endDate.toLocaleDateString()}
-          </ThemedText>
-        )}
+            style={styles.dateControl}
+          >
+            <ThemedText style={styles.dateLabel}>TO</ThemedText>
+            <ThemedText style={styles.dateValue}>
+              {endDate.toLocaleDateString()}
+            </ThemedText>
+          </Pressable>
+        </View>
       </ThemedView>
 
       {datePickerOpened && (
         <DateTimePicker
-          value={new Date()}
+          value={datePickerOpened === "start" ? startDate : endDate}
           display="calendar"
           mode="date"
           onChange={(e, d) => {
@@ -76,50 +81,85 @@ function LogsList({
     startDate,
     endDate,
   });
+  const [entryToEdit, setEntryToEdit] = useState<Timesheet | undefined>();
   const dates = Object.keys(groupedRows ?? {});
   return (
     <>
-      <ThemedText type="subtitle">Logs list</ThemedText>
+      <ThemedText type="subtitle" style={styles.listTitle}>
+        Entries
+      </ThemedText>
       {groupedRows && (
         <FlatList
           data={dates}
+          keyExtractor={(item) => item}
+          contentContainerStyle={
+            dates.length ? styles.listContent : styles.emptyList
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <ThemedText style={styles.emptyTitle}>
+                No entries in this range
+              </ThemedText>
+              <ThemedText style={styles.emptyDescription}>
+                Choose another date range to see tracked time.
+              </ThemedText>
+            </View>
+          }
           renderItem={({ item }) => (
             <View style={styles.dateGroup}>
-              <ThemedText type="defaultSemiBold">{item}</ThemedText>
-              <ThemedText>
-                {`Total time: ${new Date(
-                  groupedRows[item].reduce(
-                    (acc, cur) => acc + (cur.end! - cur.start),
-                    0
+              <View style={styles.dateGroupHeader}>
+                <ThemedText type="defaultSemiBold">{item}</ThemedText>
+                <ThemedText style={styles.totalTime}>
+                  {`Total time: ${new Date(
+                    groupedRows[item].reduce(
+                      (acc, cur) => acc + ((cur.end ?? cur.start) - cur.start),
+                      0,
+                    ),
                   )
-                )
-                  .toISOString()
-                  .substring(11, 19)}`}
-              </ThemedText>
-              <FlatList
-                data={groupedRows[item]}
-                keyExtractor={(item) => String(item.id)}
-                renderItem={({ item }) => (
-                  <View style={styles.entryContainer}>
-                    <ThemedText>
-                      {`Time: ${new Date(item.end! - item.start)
+                    .toISOString()
+                    .substring(11, 19)}`}
+                </ThemedText>
+              </View>
+              {groupedRows[item].map((entry) => (
+                <View key={entry.id} style={styles.entryContainer}>
+                  <View style={styles.entryDetails}>
+                    <ThemedText style={styles.entryDuration}>
+                      {`Time: ${new Date(
+                        (entry.end ?? entry.start) - entry.start,
+                      )
                         .toISOString()
                         .substring(11, 19)}`}
                     </ThemedText>
-                    <ThemedText>
-                      Start: {new Date(item.start).toLocaleString()}
+                    <ThemedText style={styles.entryTimestamp}>
+                      Start: {new Date(entry.start).toLocaleString()}
                     </ThemedText>
-                    <ThemedText>
+                    <ThemedText style={styles.entryTimestamp}>
                       End:{" "}
-                      {item.end ? new Date(item.end).toLocaleString() : "—"}
+                      {entry.end
+                        ? new Date(entry.end).toLocaleString()
+                        : "In progress"}
                     </ThemedText>
                   </View>
-                )}
-              />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit timesheet entry"
+                    onPress={() => setEntryToEdit(entry)}
+                    style={styles.editButton}
+                  >
+                    <IconSymbol name="pencil" size={22} color="#0a7ea4" />
+                  </Pressable>
+                </View>
+              ))}
             </View>
           )}
         />
       )}
+      <ManualEntryModalScreen
+        key={entryToEdit?.id ?? "closed"}
+        visible={entryToEdit !== undefined}
+        entry={entryToEdit}
+        onClose={() => setEntryToEdit(undefined)}
+      />
     </>
   );
 }
@@ -131,6 +171,63 @@ const styles = StyleSheet.create({
   },
   filters: {
     marginBottom: 16,
+    gap: 10,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#718087",
+  },
+  dateControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  dateControl: {
+    flex: 1,
+    minHeight: 58,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: "#8b929655",
+    borderRadius: 6,
+  },
+  dateLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#718087",
+  },
+  dateValue: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  dateSeparator: {
+    fontSize: 13,
+    color: "#718087",
+  },
+  listTitle: {
+    marginBottom: 4,
+  },
+  listContent: {
+    paddingBottom: 24,
+  },
+  emptyList: {
+    flexGrow: 1,
+  },
+  emptyState: {
+    flex: 1,
+    minHeight: 140,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  emptyDescription: {
+    color: "#718087",
+    textAlign: "center",
   },
   content: {
     gap: 16,
@@ -140,13 +237,43 @@ const styles = StyleSheet.create({
   },
   title: { marginTop: 8, marginBottom: 8 },
   dateGroup: {
-    paddingVertical: 8,
+    paddingTop: 10,
     borderBottomWidth: 1,
-    borderColor: "#eee",
+    borderColor: "#8b929633",
+  },
+  dateGroupHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+    paddingBottom: 4,
+  },
+  totalTime: {
+    fontSize: 13,
+    fontWeight: "600",
   },
   entryContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderColor: "#eee",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: "#8b929633",
+  },
+  entryDetails: {
+    flex: 1,
+  },
+  editButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  entryDuration: {
+    fontWeight: "600",
+  },
+  entryTimestamp: {
+    fontSize: 13,
+    color: "#718087",
   },
 });

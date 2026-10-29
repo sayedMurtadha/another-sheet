@@ -16,7 +16,6 @@ export default function ThemedScrollView({ children }: Props) {
 const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
-    padding: 32,
     gap: 16,
     overflow: "hidden",
   },

@@ -6,7 +6,7 @@ interface HistoryFilter {
   endDate?: Date;
 }
 export default function useHistory(
-  filter: HistoryFilter | undefined = undefined
+  filter: HistoryFilter | undefined = undefined,
 ) {
   let dbFilter = undefined;
   if (filter) {
@@ -28,7 +28,7 @@ export default function useHistory(
 
       return acc;
     },
-    {}
+    {},
   );
 
   return { timesheetRows, groupedRows };

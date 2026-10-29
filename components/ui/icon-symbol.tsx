@@ -23,6 +23,9 @@ const MAPPING = {
   "chevron.right": "chevron-right",
   option: "settings",
   "list.clipboard.fill": "list",
+  pencil: "edit",
+  "play.fill": "play-arrow",
+  "stop.fill": "stop",
 } as IconMapping;
 
 /**
