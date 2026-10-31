@@ -12,6 +12,10 @@ hours normally and 6 hours during Ramadan. Add the start and end dates for each
 Ramadan period once; ranges can be edited or removed later. All settings and
 timesheets are stored locally on the device.
 
+On Android, clocking in starts an ongoing notification with the session timer
+and daily-hours progress. Android may ask for notification permission the first
+time; the notification is dismissed when you clock out.
+
 ## Get started
 
 Database example (expo-sqlite)

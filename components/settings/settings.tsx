@@ -8,6 +8,11 @@ import useWorkRequirements, {
   toDateKey,
 } from "@/hooks/useWorkRequirements.hook";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import {
+  getWorkSessionNotificationEnabled,
+  setWorkSessionNotificationEnabled,
+  startWorkSessionNotification,
+} from "@/utils/workSessionNotification";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -20,6 +25,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   TextInput,
   View,
 } from "react-native";
@@ -30,7 +36,12 @@ export default function Settings() {
     { light: "#11181C", dark: "#ECEDEE" },
     "text",
   );
-  const { clearAll, timesheetRows, saveEntry } = useAppDb();
+  const {
+    clearAll,
+    timesheetRows,
+    newestTimesheetRow,
+    saveEntry,
+  } = useAppDb();
   const {
     settings,
     periods,
@@ -44,6 +55,21 @@ export default function Settings() {
   const [periodStart, setPeriodStart] = useState<Date>();
   const [periodEnd, setPeriodEnd] = useState<Date>();
   const [datePickerOpened, setDatePickerOpened] = useState<"start" | "end">();
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [savingNotificationSetting, setSavingNotificationSetting] =
+    useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    getWorkSessionNotificationEnabled()
+      .then(setNotificationsEnabled)
+      .catch((error: unknown) => {
+        Alert.alert(
+          "Could not load notification setting",
+          error instanceof Error ? error.message : "Please try again.",
+        );
+      });
+  }, []);
 
   useEffect(() => {
     setNormalHours((settings.normalDailyMinutes / 60).toString());
@@ -81,6 +107,57 @@ export default function Settings() {
           ? error.message
           : "Could not save work requirements.",
       );
+    }
+  };
+
+  const handleNotificationSettingChange = async (enabled: boolean) => {
+    setSavingNotificationSetting(true);
+    try {
+      await setWorkSessionNotificationEnabled(enabled);
+      setNotificationsEnabled(enabled);
+
+      if (enabled && newestTimesheetRow && !newestTimesheetRow.end) {
+        const now = Date.now();
+        const todayKey = toDateKey(new Date(now));
+        const requiredMinutes = periods.some(
+          (period) =>
+            todayKey >= period.startDate && todayKey <= period.endDate,
+        )
+          ? settings.ramadanDailyMinutes
+          : settings.normalDailyMinutes;
+        const previouslyLoggedMinutes = (timesheetRows ?? []).reduce(
+          (total, entry) => {
+            if (
+              !entry.end ||
+              toDateKey(new Date(entry.start)) !== todayKey
+            ) {
+              return total;
+            }
+            return total + Math.max(0, entry.end - entry.start) / 60_000;
+          },
+          0,
+        );
+        const result = await startWorkSessionNotification(
+          newestTimesheetRow.start,
+          requiredMinutes,
+          previouslyLoggedMinutes,
+        );
+        if (result === "permission-denied") {
+          Alert.alert(
+            "Notifications are off",
+            "Allow notifications for Another Sheet in Android settings to show live work progress.",
+          );
+        }
+      }
+    } catch (error) {
+      Alert.alert(
+        "Notification setting failed",
+        error instanceof Error
+          ? error.message
+          : "Could not update the notification setting.",
+      );
+    } finally {
+      setSavingNotificationSetting(false);
     }
   };
 
@@ -301,6 +378,30 @@ export default function Settings() {
               onPress={handleAddManualEntryClick}
             />
           </ThemedView>
+          {Platform.OS === "android" && (
+            <ThemedView style={styles.section}>
+              <ThemedText type="subtitle">Live notification</ThemedText>
+              <View style={styles.notificationSetting}>
+                <View style={styles.notificationDescription}>
+                  <ThemedText type="defaultSemiBold">
+                    Show work progress
+                  </ThemedText>
+                  <ThemedText style={styles.description}>
+                    Keep an ongoing timer and today&apos;s required-hours
+                    progress in the Android notification panel while clocked in.
+                  </ThemedText>
+                </View>
+                <Switch
+                  accessibilityLabel="Show live work notification"
+                  value={notificationsEnabled}
+                  disabled={savingNotificationSetting}
+                  onValueChange={handleNotificationSettingChange}
+                  trackColor={{ false: "#8b929655", true: "#2e9b6988" }}
+                  thumbColor={notificationsEnabled ? "#2e9b69" : undefined}
+                />
+              </View>
+            </ThemedView>
+          )}
           <ThemedView style={styles.section}>
             <ThemedText type="subtitle">Daily work requirement</ThemedText>
             <ThemedText style={styles.description}>
@@ -455,6 +556,14 @@ const styles = StyleSheet.create({
   },
   subsectionTitle: {
     marginTop: 10,
+  },
+  notificationSetting: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  notificationDescription: {
+    flex: 1,
   },
   description: {
     color: "#718087",

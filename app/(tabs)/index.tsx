@@ -10,7 +10,12 @@ import {
   calculateMonthBalance,
   formatWorkDuration,
 } from "@/utils/workBalance";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  startWorkSessionNotification,
+  stopWorkSessionNotification,
+} from "@/utils/workSessionNotification";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useRef } from "react";
 
 export default function Index() {
   const { isNewLog, logTime, startTime, timeIn, timesheetRows } =
@@ -50,6 +55,72 @@ export default function Index() {
   );
   const monthDifference =
     monthBalance.loggedMinutes - monthBalance.requiredMinutes;
+  const notificationSession = useRef<number | null>(null);
+  const activeSession = useRef<number | null>(null);
+  activeSession.current = isClockedIn && startTime ? startTime : null;
+  const previouslyLoggedTodayMinutes = (timesheetRows ?? []).reduce(
+    (total, entry) => {
+      if (!entry.end || toDateKey(new Date(entry.start)) !== todayKey) {
+        return total;
+      }
+      return total + Math.max(0, entry.end - entry.start) / 60_000;
+    },
+    0,
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+
+    if (!isClockedIn || !startTime) {
+      if (notificationSession.current !== null) {
+        notificationSession.current = null;
+        stopWorkSessionNotification().catch((error: unknown) => {
+          Alert.alert(
+            "Notification could not be dismissed",
+            error instanceof Error ? error.message : "Please close it from the notification panel.",
+          );
+        });
+      }
+      return;
+    }
+
+    if (notificationSession.current === startTime) return;
+    notificationSession.current = startTime;
+
+    startWorkSessionNotification(
+      startTime,
+      todayRequiredMinutes,
+      previouslyLoggedTodayMinutes,
+    )
+      .then((result) => {
+        if (result === "permission-denied") {
+          Alert.alert(
+            "Notifications are off",
+            "Allow notifications for Another Sheet in Android settings to see your live work progress in the notification panel.",
+          );
+          return;
+        }
+        if (result === "disabled") return;
+        if (activeSession.current !== startTime) {
+          return stopWorkSessionNotification();
+        }
+      })
+      .catch((error: unknown) => {
+        if (activeSession.current !== startTime) return;
+        notificationSession.current = null;
+        Alert.alert(
+          "Live notification unavailable",
+          error instanceof Error
+            ? error.message
+            : "Could not start the work-session notification.",
+        );
+      });
+  }, [
+    isClockedIn,
+    startTime,
+    todayRequiredMinutes,
+    previouslyLoggedTodayMinutes,
+  ]);
 
   return (
     <ThemedView style={styles.container}>
