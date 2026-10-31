@@ -1,17 +1,150 @@
 import { ThemedView } from "@/app-example/components/themed-view";
 import { ThemedText } from "@/components/themed-text";
+import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Timesheet } from "@/db/schema/timesheets";
 import useAppDb from "@/hooks/db/useAppDb.hook";
+import useWorkRequirements, {
+  formatDateKey,
+  toDateKey,
+} from "@/hooks/useWorkRequirements.hook";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import React, { useState } from "react";
-import { Alert, Button, Platform, StyleSheet, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  Button,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 import ManualEntryModalScreen from "./manualEntryModal";
 
 export default function Settings() {
+  const inputTextColor = useThemeColor(
+    { light: "#11181C", dark: "#ECEDEE" },
+    "text",
+  );
   const { clearAll, timesheetRows, saveEntry } = useAppDb();
+  const {
+    settings,
+    periods,
+    saveSettings,
+    addRamadanPeriod,
+    deleteRamadanPeriod,
+  } = useWorkRequirements();
   const [modalVisible, setModalVisible] = useState(false);
+  const [normalHours, setNormalHours] = useState("8");
+  const [ramadanHours, setRamadanHours] = useState("6");
+  const [periodStart, setPeriodStart] = useState<Date>();
+  const [periodEnd, setPeriodEnd] = useState<Date>();
+  const [datePickerOpened, setDatePickerOpened] = useState<"start" | "end">();
+
+  useEffect(() => {
+    setNormalHours((settings.normalDailyMinutes / 60).toString());
+    setRamadanHours((settings.ramadanDailyMinutes / 60).toString());
+  }, [settings.normalDailyMinutes, settings.ramadanDailyMinutes]);
+
+  const handleSaveWorkHours = async () => {
+    const normal = Number(normalHours);
+    const ramadan = Number(ramadanHours);
+    if (
+      !Number.isFinite(normal) ||
+      normal <= 0 ||
+      normal > 24 ||
+      !Number.isFinite(ramadan) ||
+      ramadan <= 0 ||
+      ramadan > 24
+    ) {
+      Alert.alert(
+        "Invalid hours",
+        "Enter daily hours greater than 0 and no more than 24.",
+      );
+      return;
+    }
+
+    try {
+      await saveSettings({
+        normalDailyMinutes: Math.round(normal * 60),
+        ramadanDailyMinutes: Math.round(ramadan * 60),
+      });
+      Alert.alert("Saved", "Daily work requirements have been updated.");
+    } catch (error) {
+      Alert.alert(
+        "Save failed",
+        error instanceof Error
+          ? error.message
+          : "Could not save work requirements.",
+      );
+    }
+  };
+
+  const handleAddRamadanPeriod = async () => {
+    if (!periodStart || !periodEnd) {
+      Alert.alert(
+        "Choose dates",
+        "Select both the first and last day of Ramadan.",
+      );
+      return;
+    }
+
+    const startDate = toDateKey(periodStart);
+    const endDate = toDateKey(periodEnd);
+    if (startDate > endDate) {
+      Alert.alert(
+        "Invalid dates",
+        "The end date must be on or after the start date.",
+      );
+      return;
+    }
+    if (
+      periods.some(
+        (period) => startDate <= period.endDate && endDate >= period.startDate,
+      )
+    ) {
+      Alert.alert(
+        "Dates already added",
+        "This range overlaps an existing Ramadan period.",
+      );
+      return;
+    }
+
+    try {
+      await addRamadanPeriod(startDate, endDate);
+      setPeriodStart(undefined);
+      setPeriodEnd(undefined);
+    } catch (error) {
+      Alert.alert(
+        "Save failed",
+        error instanceof Error ? error.message : "Could not save the Ramadan dates.",
+      );
+    }
+  };
+
+  const handleDeleteRamadanPeriod = (id: number) => {
+    Alert.alert("Remove Ramadan dates", "Remove this date range?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteRamadanPeriod(id);
+          } catch (error) {
+            Alert.alert(
+              "Remove failed",
+              error instanceof Error ? error.message : "Could not remove the dates.",
+            );
+          }
+        },
+      },
+    ]);
+  };
 
   const handleClearDbClick = () => {
     Alert.alert(
@@ -153,48 +286,151 @@ export default function Settings() {
 
   return (
     <ThemedView style={styles.container}>
-      <ThemedText type="title" style={styles.title}>
-        Settings
-      </ThemedText>
-      <ThemedView style={styles.content}>
-        <ThemedView style={styles.section}>
-          <ThemedText type="subtitle">Entries</ThemedText>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ThemedText type="title" style={styles.title}>
+          Settings
+        </ThemedText>
+        <ThemedView style={styles.content}>
+          <ThemedView style={styles.section}>
+            <ThemedText type="subtitle">Entries</ThemedText>
+            <ThemedText style={styles.description}>
+              Add a completed shift manually.
+            </ThemedText>
+            <Button
+              title="Add Manual Entry"
+              onPress={handleAddManualEntryClick}
+            />
+          </ThemedView>
+          <ThemedView style={styles.section}>
+            <ThemedText type="subtitle">Daily work requirement</ThemedText>
+            <ThemedText style={styles.description}>
+              Only days with a logged shift count as working days. Set the
+              required hours for normal days and Ramadan.
+            </ThemedText>
+            <View style={styles.hoursRow}>
+              <View style={styles.hoursField}>
+                <ThemedText style={styles.fieldLabel}>
+                  NORMAL DAY (HOURS)
+                </ThemedText>
+                <TextInput
+                  accessibilityLabel="Normal daily work hours"
+                  keyboardType="decimal-pad"
+                  value={normalHours}
+                  onChangeText={setNormalHours}
+                  style={[styles.input, { color: inputTextColor }]}
+                />
+              </View>
+              <View style={styles.hoursField}>
+                <ThemedText style={styles.fieldLabel}>RAMADAN (HOURS)</ThemedText>
+                <TextInput
+                  accessibilityLabel="Ramadan daily work hours"
+                  keyboardType="decimal-pad"
+                  value={ramadanHours}
+                  onChangeText={setRamadanHours}
+                  style={[styles.input, { color: inputTextColor }]}
+                />
+              </View>
+            </View>
+            <Button title="Save work hours" onPress={handleSaveWorkHours} />
+
+            <ThemedText type="defaultSemiBold" style={styles.subsectionTitle}>
+              Ramadan dates
+            </ThemedText>
+            <ThemedText style={styles.description}>
+              Add the date range once each year. These dates determine which
+              daily requirement applies; no calendar service is used.
+            </ThemedText>
+            <View style={styles.dateControls}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDatePickerOpened("start")}
+                style={styles.dateControl}
+              >
+                <ThemedText style={styles.fieldLabel}>START</ThemedText>
+                <ThemedText>
+                  {periodStart
+                    ? periodStart.toLocaleDateString()
+                    : "Choose date"}
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDatePickerOpened("end")}
+                style={styles.dateControl}
+              >
+                <ThemedText style={styles.fieldLabel}>END</ThemedText>
+                <ThemedText>
+                  {periodEnd ? periodEnd.toLocaleDateString() : "Choose date"}
+                </ThemedText>
+              </Pressable>
+            </View>
+            {datePickerOpened && (
+              <DateTimePicker
+                value={
+                  (datePickerOpened === "start" ? periodStart : periodEnd) ??
+                  new Date()
+                }
+                display="calendar"
+                mode="date"
+                onChange={(event, date) => {
+                  if (event.type === "set" && date) {
+                    if (datePickerOpened === "start") setPeriodStart(date);
+                    else setPeriodEnd(date);
+                  }
+                  setDatePickerOpened(undefined);
+                }}
+              />
+            )}
+            <Button
+              title="Add Ramadan date range"
+              onPress={handleAddRamadanPeriod}
+            />
+            {periods.map((period) => (
+              <View key={period.id} style={styles.periodRow}>
+                <ThemedText style={styles.periodText}>
+                  {formatDateKey(period.startDate)} to{" "}
+                  {formatDateKey(period.endDate)}
+                </ThemedText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove Ramadan date range"
+                  onPress={() => handleDeleteRamadanPeriod(period.id)}
+                  style={styles.removeButton}
+                >
+                  <IconSymbol name="trash" size={20} color="#a84037" />
+                </Pressable>
+              </View>
+            ))}
+          </ThemedView>
+          <ThemedView style={styles.section}>
+            <ThemedText type="subtitle">Backup and restore</ThemedText>
+            <ThemedText style={styles.description}>
+              Save a JSON backup to a folder or restore entries from a backup file.
+            </ThemedText>
+            <View style={styles.actionRow}>
+              <View style={styles.actionCell}>
+                <Button title="Import File" onPress={handleImportEntriesClick} />
+              </View>
+              <View style={styles.actionCell}>
+                <Button title="Export File" onPress={handleExportEntriesClick} />
+              </View>
+            </View>
+          </ThemedView>
+        </ThemedView>
+        <ThemedView style={styles.dangerSection}>
+          <ThemedText type="subtitle" style={styles.dangerTitle}>
+            Clear data
+          </ThemedText>
           <ThemedText style={styles.description}>
-            Add a completed shift manually.
+            Permanently delete all timesheet entries from this device.
           </ThemedText>
           <Button
-            title="Add Manual Entry"
-            onPress={handleAddManualEntryClick}
+            title="Clear All Entries"
+            color="#a84037"
+            onPress={handleClearDbClick}
           />
         </ThemedView>
-        <ThemedView style={styles.section}>
-          <ThemedText type="subtitle">Backup and restore</ThemedText>
-          <ThemedText style={styles.description}>
-            Save a JSON backup to a folder or restore entries from a backup file.
-          </ThemedText>
-          <View style={styles.actionRow}>
-            <View style={styles.actionCell}>
-              <Button title="Import File" onPress={handleImportEntriesClick} />
-            </View>
-            <View style={styles.actionCell}>
-              <Button title="Export File" onPress={handleExportEntriesClick} />
-            </View>
-          </View>
-        </ThemedView>
-      </ThemedView>
-      <ThemedView style={styles.dangerSection}>
-        <ThemedText type="subtitle" style={styles.dangerTitle}>
-          Clear data
-        </ThemedText>
-        <ThemedText style={styles.description}>
-          Permanently delete all timesheet entries from this device.
-        </ThemedText>
-        <Button
-          title="Clear All Entries"
-          color="#a84037"
-          onPress={handleClearDbClick}
-        />
-      </ThemedView>
+      </ScrollView>
       <ManualEntryModalScreen visible={modalVisible} onClose={closeModal} />
     </ThemedView>
   );
@@ -203,10 +439,11 @@ export default function Settings() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
     padding: 32,
+    paddingBottom: 40,
     gap: 16,
-    flexDirection: "column",
-    height: "100%",
   },
   content: {
     gap: 28,
@@ -216,9 +453,65 @@ const styles = StyleSheet.create({
   section: {
     gap: 8,
   },
+  subsectionTitle: {
+    marginTop: 10,
+  },
   description: {
     color: "#718087",
     marginBottom: 4,
+  },
+  hoursRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  hoursField: {
+    flex: 1,
+    gap: 5,
+  },
+  fieldLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#718087",
+  },
+  input: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: "#8b929655",
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    color: "#11181C",
+  },
+  dateControls: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  dateControl: {
+    flex: 1,
+    minHeight: 54,
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: "#8b929655",
+    borderRadius: 6,
+  },
+  periodRow: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: "#8b929633",
+  },
+  periodText: {
+    flex: 1,
+    fontSize: 13,
+  },
+  removeButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   actionRow: {
     flexDirection: "row",

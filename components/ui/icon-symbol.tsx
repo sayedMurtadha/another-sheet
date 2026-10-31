@@ -23,6 +23,7 @@ const MAPPING = {
   "chevron.right": "chevron-right",
   option: "settings",
   "list.clipboard.fill": "list",
+  "chart.bar.fill": "bar-chart",
   pencil: "edit",
   "play.fill": "play-arrow",
   "stop.fill": "stop",

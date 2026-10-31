@@ -3,86 +3,227 @@ import { ThemedView } from "@/components/themed-view";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import useTimesheetLogger from "@/hooks/useTimesheetLogger.hook";
-import { Pressable, StyleSheet, View } from "react-native";
+import useWorkRequirements, {
+  toDateKey,
+} from "@/hooks/useWorkRequirements.hook";
+import {
+  calculateMonthBalance,
+  formatWorkDuration,
+} from "@/utils/workBalance";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 export default function Index() {
   const { isNewLog, logTime, startTime, timeIn, timesheetRows } =
     useTimesheetLogger();
+  const { settings, periods } = useWorkRequirements();
   const colorScheme = useColorScheme();
   const accent = colorScheme === "dark" ? "#25a58a" : "#0a7ea4";
   const isClockedIn = !isNewLog;
   const now = Date.now();
   const today = new Date();
+  const todayKey = toDateKey(today);
   const todayTotalMs = (timesheetRows ?? []).reduce((total, entry) => {
     const startDate = new Date(entry.start);
-    if (
-      startDate.getFullYear() !== today.getFullYear() ||
-      startDate.getMonth() !== today.getMonth() ||
-      startDate.getDate() !== today.getDate()
-    ) {
+    if (toDateKey(startDate) !== todayKey) {
       return total;
     }
     return total + Math.max(0, (entry.end ?? now) - entry.start);
   }, 0);
-  const todayTotalSeconds = Math.floor(todayTotalMs / 1000);
-  const todayTotal = `${String(Math.floor(todayTotalSeconds / 3600)).padStart(2, "0")}:${String(
-    Math.floor((todayTotalSeconds % 3600) / 60),
-  ).padStart(2, "0")}:${String(todayTotalSeconds % 60).padStart(2, "0")}`;
+  const todayTotalMinutes = todayTotalMs / 60_000;
+  const todayRequiredMinutes = periods.some(
+    (period) => todayKey >= period.startDate && todayKey <= period.endDate,
+  )
+    ? settings.ramadanDailyMinutes
+    : settings.normalDailyMinutes;
+  const dailyProgress = Math.min(
+    1,
+    todayTotalMinutes / todayRequiredMinutes,
+  );
+  const monthBalance = calculateMonthBalance(
+    timesheetRows ?? [],
+    today.getFullYear(),
+    today.getMonth(),
+    now,
+    settings.normalDailyMinutes,
+    settings.ramadanDailyMinutes,
+    periods,
+  );
+  const monthDifference =
+    monthBalance.loggedMinutes - monthBalance.requiredMinutes;
 
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.header}>
-        <ThemedText style={styles.eyebrow}>TIMESHEET</ThemedText>
-        <ThemedText type="title">Time tracker</ThemedText>
-      </View>
-      <View style={styles.timerSection}>
-        <View style={[styles.status, { borderColor: accent }]}>
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: isClockedIn ? "#2e9b69" : "#8b9296" },
-            ]}
-          />
-          <ThemedText style={styles.statusText}>
-            {isClockedIn ? "Currently working" : "Not clocked in"}
-          </ThemedText>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <ThemedText style={styles.eyebrow}>TIMESHEET</ThemedText>
+          <ThemedText type="title">Time tracker</ThemedText>
         </View>
-        <ThemedText style={styles.timer}>{timeIn}</ThemedText>
-        <ThemedText style={styles.caption}>Current session</ThemedText>
-        <View style={styles.dailyTotal}>
-          <ThemedText style={styles.dailyTotalLabel}>TOTAL TODAY</ThemedText>
-          <ThemedText style={styles.dailyTotalValue}>{todayTotal}</ThemedText>
-        </View>
-      </View>
-      <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: false }}
-          onPress={() => logTime()}
-          style={({ pressed }) => [
-            styles.logButton,
-            { backgroundColor: isClockedIn ? "#a84037" : accent },
-            pressed && styles.pressed,
-          ]}
-        >
-          <IconSymbol
-            name={isClockedIn ? "stop.fill" : "play.fill"}
-            size={22}
-            color="#ffffff"
-          />
-          <ThemedText style={styles.logButtonText}>
-            {isClockedIn ? "Clock out" : "Clock in"}
-          </ThemedText>
-        </Pressable>
-        {isClockedIn && startTime && (
-          <View style={styles.startTime}>
-            <ThemedText style={styles.startLabel}>SESSION STARTED</ThemedText>
-            <ThemedText style={styles.startValue}>
-              {new Date(startTime).toLocaleString()}
+        <View style={styles.timerSection}>
+          <View style={[styles.status, { borderColor: accent }]}>
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: isClockedIn ? "#2e9b69" : "#8b9296" },
+              ]}
+            />
+            <ThemedText style={styles.statusText}>
+              {isClockedIn ? "Currently working" : "Not clocked in"}
             </ThemedText>
           </View>
-        )}
-      </View>
+          <ThemedText style={styles.timer}>{timeIn}</ThemedText>
+          <ThemedText style={styles.caption}>Current session</ThemedText>
+          <View style={styles.dailyTotal}>
+            <ThemedText style={styles.dailyTotalLabel}>TOTAL TODAY</ThemedText>
+            <ThemedText style={styles.dailyTotalValue}>
+              {formatWorkDuration(todayTotalMinutes)}
+            </ThemedText>
+          </View>
+        </View>
+
+        <View style={styles.progressCard}>
+          {isClockedIn && (
+            <View style={styles.dayProgress}>
+              <View style={styles.cardHeading}>
+                <View style={styles.headingText}>
+                  <ThemedText style={styles.cardEyebrow}>
+                    TODAY&apos;S PROGRESS
+                  </ThemedText>
+                  <ThemedText type="defaultSemiBold">
+                    {todayTotalMinutes >= todayRequiredMinutes
+                      ? "Daily target reached"
+                      : "Your workday is underway"}
+                  </ThemedText>
+                </View>
+                <View
+                  style={[
+                    styles.progressIcon,
+                    { backgroundColor: `${accent}18` },
+                  ]}
+                >
+                  <IconSymbol name="clock" size={20} color={accent} />
+                </View>
+              </View>
+
+              <View style={styles.progressLabels}>
+                <ThemedText style={styles.progressValue}>
+                  {formatWorkDuration(todayTotalMinutes)}
+                </ThemedText>
+                <ThemedText style={styles.progressGoal}>
+                  of {formatWorkDuration(todayRequiredMinutes)}
+                </ThemedText>
+              </View>
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel="Today's required work progress"
+                accessibilityValue={{
+                  min: 0,
+                  max: todayRequiredMinutes,
+                  now: Math.min(todayTotalMinutes, todayRequiredMinutes),
+                }}
+                style={styles.progressTrack}
+              >
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${dailyProgress * 100}%` as `${number}%`,
+                      backgroundColor: "#2e9b69",
+                    },
+                  ]}
+                />
+              </View>
+              <ThemedText style={styles.progressFootnote}>
+                {todayTotalMinutes >= todayRequiredMinutes
+                  ? `${formatWorkDuration(
+                      todayTotalMinutes - todayRequiredMinutes,
+                    )} extra today`
+                  : `${formatWorkDuration(
+                      todayRequiredMinutes - todayTotalMinutes,
+                    )} remaining to reach today’s target`}
+              </ThemedText>
+            </View>
+          )}
+
+          <View
+            style={[
+              styles.monthProgress,
+              isClockedIn && styles.monthProgressSeparated,
+            ]}
+          >
+            <View style={styles.monthSummary}>
+              <View style={styles.headingText}>
+                <ThemedText style={styles.cardEyebrow}>THIS MONTH</ThemedText>
+                <ThemedText type="defaultSemiBold">
+                  {monthBalance.loggedDays
+                    ? `${monthBalance.loggedDays} ${
+                        monthBalance.loggedDays === 1
+                          ? "working day"
+                          : "working days"
+                      } logged`
+                    : "No workdays logged yet"}
+                </ThemedText>
+              </View>
+              {monthBalance.loggedDays > 0 && (
+                <ThemedText
+                  style={[
+                    styles.monthDifference,
+                    {
+                      color: monthDifference >= 0 ? "#2e9b69" : "#c84c42",
+                    },
+                  ]}
+                >
+                  {monthDifference >= 0 ? "+" : "-"}
+                  {formatWorkDuration(monthDifference)}
+                </ThemedText>
+              )}
+            </View>
+            {monthBalance.loggedDays > 0 && (
+              <ThemedText style={styles.monthDetail}>
+                {formatWorkDuration(monthBalance.loggedMinutes)} logged ·{" "}
+                {formatWorkDuration(monthBalance.requiredMinutes)} required
+              </ThemedText>
+            )}
+            {!isClockedIn && (
+              <ThemedText style={styles.monthDetail}>
+                Clock in on a day to count it toward your monthly requirement.
+              </ThemedText>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: false }}
+            onPress={() => logTime()}
+            style={({ pressed }) => [
+              styles.logButton,
+              { backgroundColor: isClockedIn ? "#a84037" : accent },
+              pressed && styles.pressed,
+            ]}
+          >
+            <IconSymbol
+              name={isClockedIn ? "stop.fill" : "play.fill"}
+              size={22}
+              color="#ffffff"
+            />
+            <ThemedText style={styles.logButtonText}>
+              {isClockedIn ? "Clock out" : "Clock in"}
+            </ThemedText>
+          </Pressable>
+          {isClockedIn && startTime && (
+            <View style={styles.startTime}>
+              <ThemedText style={styles.startLabel}>SESSION STARTED</ThemedText>
+              <ThemedText style={styles.startValue}>
+                {new Date(startTime).toLocaleString()}
+              </ThemedText>
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </ThemedView>
   );
 }
@@ -90,10 +231,13 @@ export default function Index() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  content: {
+    flexGrow: 1,
     paddingHorizontal: 24,
     paddingTop: 32,
     paddingBottom: 24,
-    justifyContent: "space-between",
+    gap: 24,
   },
   header: {
     gap: 8,
@@ -154,8 +298,93 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
+  progressCard: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "#8b929655",
+    backgroundColor: "#8b92960d",
+    gap: 14,
+  },
+  dayProgress: {
+    gap: 10,
+  },
+  cardHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  headingText: {
+    flex: 1,
+    gap: 3,
+  },
+  cardEyebrow: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    color: "#718087",
+  },
+  progressIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  progressLabels: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 5,
+  },
+  progressValue: {
+    fontSize: 20,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  progressGoal: {
+    color: "#718087",
+    fontSize: 13,
+  },
+  progressTrack: {
+    height: 9,
+    borderRadius: 5,
+    overflow: "hidden",
+    backgroundColor: "#8b929633",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 5,
+  },
+  progressFootnote: {
+    color: "#718087",
+    fontSize: 12,
+  },
+  monthProgress: {
+    gap: 5,
+  },
+  monthProgressSeparated: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#8b929655",
+    paddingTop: 12,
+  },
+  monthSummary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  monthDifference: {
+    fontSize: 16,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  monthDetail: {
+    color: "#718087",
+    fontSize: 12,
+  },
   footer: {
-    gap: 22,
+    gap: 14,
   },
   logButton: {
     minHeight: 60,

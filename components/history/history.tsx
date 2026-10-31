@@ -8,6 +8,32 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import ManualEntryModalScreen from "../settings/manualEntryModal";
 import useHistory from "./useHistory.hook";
 
+function formatLogTime(timestamp: number, startTimestamp?: number) {
+  const date = new Date(timestamp);
+  const time = date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  if (startTimestamp === undefined) return time;
+
+  const start = new Date(startTimestamp);
+  const dayOffset = Math.round(
+    (Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+    ) -
+      Date.UTC(
+        start.getFullYear(),
+        start.getMonth(),
+        start.getDate(),
+      )) /
+      86_400_000,
+  );
+  return `${time}${dayOffset > 0 ? ` +${dayOffset}` : ""}`;
+}
+
 export default function History() {
   const firstDayOfCurrentMonth = new Date();
   firstDayOfCurrentMonth.setDate(1);
@@ -131,12 +157,12 @@ function LogsList({
                         .substring(11, 19)}`}
                     </ThemedText>
                     <ThemedText style={styles.entryTimestamp}>
-                      Start: {new Date(entry.start).toLocaleString()}
+                      Start: {formatLogTime(entry.start)}
                     </ThemedText>
                     <ThemedText style={styles.entryTimestamp}>
                       End:{" "}
                       {entry.end
-                        ? new Date(entry.end).toLocaleString()
+                        ? formatLogTime(entry.end, entry.start)
                         : "In progress"}
                     </ThemedText>
                   </View>

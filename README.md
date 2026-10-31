@@ -3,6 +3,15 @@
 This is a hobby project that helps you log your time locally.
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Monthly work balance
+
+The Monthly tab compares logged time with the required time for each month.
+Only dates with a timesheet entry count as working days; weekends and public
+holidays are not added automatically. In Settings, daily hours default to 8
+hours normally and 6 hours during Ramadan. Add the start and end dates for each
+Ramadan period once; ranges can be edited or removed later. All settings and
+timesheets are stored locally on the device.
+
 ## Get started
 
 Database example (expo-sqlite)
