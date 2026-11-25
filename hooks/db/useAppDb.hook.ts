@@ -42,7 +42,9 @@ export default function useAppDb(filter: DbFilter | undefined = undefined) {
       .execute();
   };
 
-  const saveEntry = (entry: Omit<Timesheet, "id">) => {
+  const saveEntry = (
+    entry: Omit<Timesheet, "id" | "estimated"> & { estimated?: boolean },
+  ) => {
     return drizzleDb.insert(timesheets).values(entry).execute();
   };
 

@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -28,6 +29,7 @@ export default function ManualEntryModalScreen({
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [startAt, setStartAt] = useState<Date | null>(null);
   const [endAt, setEndAt] = useState<Date | null>(null);
+  const [estimated, setEstimated] = useState(false);
   const [datePickerItem, setDatePickerItem] = useState<"start" | "end" | null>(
     null,
   );
@@ -85,6 +87,7 @@ export default function ManualEntryModalScreen({
     setEndDate(entry?.end ? new Date(entry.end) : null);
     setStartAt(entry ? new Date(entry.start) : null);
     setEndAt(entry?.end ? new Date(entry.end) : null);
+    setEstimated(entry?.estimated ?? false);
     setDatePickerItem(null);
     setTimePickerItem(null);
   }, [entry, visible]);
@@ -97,10 +100,12 @@ export default function ManualEntryModalScreen({
           id: entry.id,
           start: startTimestamp,
           end: endTimestamp,
+          estimated,
         })
       : saveEntry({
           start: startTimestamp,
           end: endTimestamp,
+          estimated,
         });
     operation.then(onClose).catch(() => {
       Alert.alert("Save failed", "The timesheet entry could not be saved.");
@@ -231,6 +236,15 @@ export default function ManualEntryModalScreen({
               <ThemedText style={styles.durationValue}>
                 {durationLabel}
               </ThemedText>
+            </View>
+            <View style={styles.estimateSetting}>
+              <View style={styles.estimateText}>
+                <ThemedText type="defaultSemiBold">Estimated log</ThemedText>
+                <ThemedText style={styles.hint}>
+                  Mark this entry when its times are approximate.
+                </ThemedText>
+              </View>
+              <Switch value={estimated} onValueChange={setEstimated} />
             </View>
             {endPrecedesStart && (
               <ThemedText style={styles.validationMessage}>
@@ -399,6 +413,17 @@ const styles = StyleSheet.create({
   durationValue: {
     fontSize: 18,
     fontWeight: "600",
+  },
+  estimateSetting: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  estimateText: {
+    flex: 1,
+    gap: 3,
   },
   validationMessage: {
     color: "#a84037",

@@ -156,6 +156,11 @@ function LogsList({
                         .toISOString()
                         .substring(11, 19)}`}
                     </ThemedText>
+                    {entry.estimated && (
+                      <ThemedText style={styles.estimatedLabel}>
+                        Estimated
+                      </ThemedText>
+                    )}
                     <ThemedText style={styles.entryTimestamp}>
                       Start: {formatLogTime(entry.start)}
                     </ThemedText>
@@ -297,6 +302,11 @@ const styles = StyleSheet.create({
   },
   entryDuration: {
     fontWeight: "600",
+  },
+  estimatedLabel: {
+    color: "#a56800",
+    fontSize: 12,
+    fontWeight: "700",
   },
   entryTimestamp: {
     fontSize: 13,

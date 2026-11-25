@@ -1,0 +1,1 @@
+ALTER TABLE `timesheets` ADD `estimated` integer DEFAULT false NOT NULL;

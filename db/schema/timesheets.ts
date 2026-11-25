@@ -7,6 +7,7 @@ export const timesheets = sqliteTable("timesheets", {
     .notNull()
     .default(sql<number>`(unixepoch())`),
   end: integer("end"),
+  estimated: integer("estimated", { mode: "boolean" }).notNull().default(false),
 });
 
 export type Timesheet = typeof timesheets.$inferSelect;

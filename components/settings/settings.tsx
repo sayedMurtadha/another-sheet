@@ -31,6 +31,15 @@ import {
 } from "react-native";
 import ManualEntryModalScreen from "./manualEntryModal";
 
+function entriesOverlap(
+  first: Pick<Timesheet, "start" | "end">,
+  second: Pick<Timesheet, "start" | "end">,
+) {
+  const firstEnd = first.end ?? Number.POSITIVE_INFINITY;
+  const secondEnd = second.end ?? Number.POSITIVE_INFINITY;
+  return first.start < secondEnd && second.start < firstEnd;
+}
+
 export default function Settings() {
   const inputTextColor = useThemeColor(
     { light: "#11181C", dark: "#ECEDEE" },
@@ -246,9 +255,10 @@ export default function Settings() {
         format: "another-sheet-backup",
         version: 1,
         exportedAt: new Date().toISOString(),
-        timesheets: (timesheetRows ?? []).map(({ start, end }) => ({
+        timesheets: (timesheetRows ?? []).map(({ start, end, estimated }) => ({
           start,
           end,
+          estimated,
         })),
       };
       const fileName = `timesheets-${new Date()
@@ -290,6 +300,14 @@ export default function Settings() {
   };
   const handleImportEntriesClick = async () => {
     try {
+      if (!timesheetRows) {
+        Alert.alert(
+          "Import unavailable",
+          "Wait for existing entries to load, then try importing again.",
+        );
+        return;
+      }
+
       const result = await DocumentPicker.getDocumentAsync({
         type: ["application/json", "text/json", "public.json"],
         copyToCacheDirectory: true,
@@ -315,37 +333,91 @@ export default function Settings() {
           !Number.isFinite(entry.start) ||
           !("end" in entry) ||
           (entry.end !== null &&
-            (typeof entry.end !== "number" || !Number.isFinite(entry.end)))
+            (typeof entry.end !== "number" || !Number.isFinite(entry.end))) ||
+          ("estimated" in entry && typeof entry.estimated !== "boolean")
         ) {
           throw new Error("The backup contains an invalid timesheet entry.");
         }
-        return { start: entry.start, end: entry.end } satisfies Omit<
-          Timesheet,
-          "id"
-        >;
+        if (entry.end !== null && entry.end < entry.start) {
+          throw new Error("The backup contains an entry ending before it starts.");
+        }
+        const estimated =
+          "estimated" in entry && typeof entry.estimated === "boolean"
+            ? entry.estimated
+            : false;
+        return {
+          start: entry.start,
+          end: entry.end,
+          estimated,
+        } satisfies Omit<Timesheet, "id">;
       });
+      const currentEntries = timesheetRows ?? [];
+      const conflicts = entries.map((entry, index) => ({
+        entry,
+        overlapsExisting:
+          currentEntries.some((existing) => entriesOverlap(entry, existing)) ||
+          entries.some(
+            (other, otherIndex) =>
+              otherIndex !== index && entriesOverlap(entry, other),
+          ),
+      }));
+      const conflictingCount = conflicts.filter(
+        ({ overlapsExisting }) => overlapsExisting,
+      ).length;
+
+      const importEntries = async (keepConflicts: boolean) => {
+        const selected = keepConflicts
+          ? entries
+          : conflicts
+              .filter(({ overlapsExisting }) => !overlapsExisting)
+              .map(({ entry }) => entry);
+        if (selected.length === 0) {
+          Alert.alert("Import complete", "No entries were imported.");
+          return;
+        }
+        try {
+          await Promise.all(selected.map((entry) => saveEntry(entry)));
+          Alert.alert(
+            "Import complete",
+            `${selected.length} entries added${
+              conflictingCount
+                ? `; ${keepConflicts ? "kept" : "skipped"} ${conflictingCount} overlapping entries`
+                : ""
+            }.`,
+          );
+        } catch (error) {
+          Alert.alert(
+            "Import failed",
+            error instanceof Error
+              ? error.message
+              : "Could not save all backup entries.",
+          );
+        }
+      };
+
+      if (conflictingCount > 0) {
+        Alert.alert(
+          "Overlapping entries",
+          `${conflictingCount} of ${entries.length} imported entries overlap existing or imported entries. Keeping both may double-count time.`,
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Keep both", onPress: () => importEntries(true) },
+            {
+              text: "Skip conflicts",
+              style: "default",
+              onPress: () => importEntries(false),
+            },
+          ],
+        );
+        return;
+      }
+
       Alert.alert(
         "Import backup",
-        `${entries.length} entries will be added to the entries already on this device. Continue?`,
+        `${entries.length} entries will be added. Continue?`,
         [
           { text: "Cancel", style: "cancel" },
-          {
-            text: "Import",
-            onPress: async () => {
-              try {
-                await Promise.all(entries.map((entry) => saveEntry(entry)));
-                Alert.alert(
-                  "Import complete",
-                  `${entries.length} entries added.`,
-                );
-              } catch {
-                Alert.alert(
-                  "Import failed",
-                  "Could not save all backup entries.",
-                );
-              }
-            },
-          },
+          { text: "Import", onPress: () => importEntries(true) },
         ],
       );
     } catch (error) {

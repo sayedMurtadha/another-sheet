@@ -12,6 +12,15 @@ hours normally and 6 hours during Ramadan. Add the start and end dates for each
 Ramadan period once; ranges can be edited or removed later. All settings and
 timesheets are stored locally on the device.
 
+Entries with approximate times can be marked as estimated in the entry editor;
+the marker appears in Timesheet History and is preserved in JSON backups.
+When an import overlaps existing or other imported entries, choose to skip the
+conflicts (recommended), keep both, or cancel. The
+`historical-timesheets-2025-2026.json` file contains the manually recorded
+history with its date and duration assumptions documented in the file. Regenerate
+it with `node scripts/generate-historical-timesheets.mjs` after correcting the
+source notes.
+
 On Android, clocking in starts an ongoing notification with the session timer
 and daily-hours progress. Android may ask for notification permission the first
 time; the notification is dismissed when you clock out.
