@@ -1,122 +1,65 @@
 # Another Sheet
 
-This is a hobby project that helps you log your time locally.
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Another Sheet is a local-first timesheet tracker. Clock in and out, review and
+edit work sessions, and compare logged time with your daily and monthly work
+requirements.
 
-## Monthly work balance
+## Features
 
-The Monthly tab compares logged time with the required time for each month.
-Only dates with a timesheet entry count as working days; weekends and public
-holidays are not added automatically. In Settings, daily hours default to 8
-hours normally and 6 hours during Ramadan. Add the start and end dates for each
-Ramadan period once; ranges can be edited or removed later. All settings and
-timesheets are stored locally on the device.
+- Clock in and out with a live session timer and daily total.
+- See progress toward today's work-hour target and the current month's balance.
+- Browse history by date range; add, edit, or delete entries and mark approximate
+  times as estimated.
+- Review monthly balances across years. Configure normal-day and Ramadan work
+  hours, and add Ramadan date ranges manually.
+- Export and import timesheets as JSON backups. When imported sessions overlap,
+  choose whether to skip them or keep both.
+- Optionally show an ongoing work timer and daily progress in the Android
+  notification panel while clocked in.
 
-Entries with approximate times can be marked as estimated in the entry editor;
-the marker appears in Timesheet History and is preserved in JSON backups.
-When an import overlaps existing or other imported entries, choose to skip the
-conflicts (recommended), keep both, or cancel. The
-`historical-timesheets-2025-2026.json` file contains the manually recorded
-history with its date and duration assumptions documented in the file. Regenerate
-it with `node scripts/generate-historical-timesheets.mjs` after correcting the
-source notes.
+Only dates with a logged shift count as working days. Weekends and public
+holidays are not excluded automatically.
 
-On Android, clocking in starts an ongoing notification with the session timer
-and daily-hours progress. Android may ask for notification permission the first
-time; the notification is dismissed when you clock out.
+## Data and backups
+
+Timesheets and work-hour settings are stored in a local SQLite database on the
+device. The app does not require an account or sync data to a service. Use
+**Settings → Backup and restore** to export a JSON backup and restore it later.
+Imports add entries to the existing data; keeping overlapping entries may
+double-count time. Back up your data before moving to another device or
+reinstalling the app.
+
+## Development
+
+Install dependencies and run the Android app:
+
+```bash
+npm install
+npm run android
+```
+
+An Android development environment is required for `npm run android`. To start
+the Expo development server separately, run `npm start`. Run `npm run lint` to
+check the project.
 
 ## Android releases
 
-Pushing a version tag such as `v0.1.0` builds a signed Android APK and attaches
-it to the corresponding GitHub Release. Before the first release, add these
-repository Actions secrets under **Settings → Secrets and variables → Actions**:
+The GitHub Actions workflow builds a signed Android APK and attaches it to a
+GitHub Release when a version tag matching `v*` is pushed. APKs are available
+from the [GitHub Releases page](https://github.com/sayedMurtadha/another-sheet/releases).
+
+Before creating a release tag, keep the Expo version in `app.json` and Android
+`versionName` in `android/app/build.gradle` aligned with the release version,
+and increment Android `versionCode`.
+
+Configure these repository Actions secrets for signing:
 
 - `ANDROID_KEYSTORE_BASE64`: base64-encoded release keystore
 - `ANDROID_KEYSTORE_PASSWORD`: keystore password
 - `ANDROID_KEY_ALIAS`: signing key alias
 - `ANDROID_KEY_PASSWORD`: signing key password
 
-Create a keystore with `keytool -genkeypair -v -keystore another-sheet-release.jks -alias another-sheet -keyalg RSA -keysize 2048 -validity 10000`.
-In PowerShell, encode it for the `ANDROID_KEYSTORE_BASE64` secret with
-`[Convert]::ToBase64String([IO.File]::ReadAllBytes("another-sheet-release.jks"))`.
-Keep the keystore and its passwords backed up securely.
-
-Use a dedicated, backed-up release keystore; never commit it or use the
-development debug key for public releases. Keep using the same keystore for
-future releases so existing installations can update without losing local data.
-If you have already distributed builds signed with another key, use that key
-instead; Android will not install an update signed with a different key.
-Update the app version in `app.json` and `android/app/build.gradle` (including
-increasing `versionCode`) before tagging. Then push the tag with
-`git push origin v0.1.0`; download the APK from the published GitHub Release.
-
-## Get started
-
-Database example (expo-sqlite)
---------------------------------
-
-This project includes a small example of using `expo-sqlite` with migrations and a simple timesheet table.
-
-- DB helper: `app/db/index.ts` — opens the DB, runs migrations (using `PRAGMA user_version`) and exposes helpers: `openAndMigrate`, `addTimesheet`, `getTimesheets`, `clearTimesheets`.
-- Example screen: `app/screens/TimesheetExample.tsx` — demonstrates adding a sample timesheet, listing entries, and clearing the table.
-
-To try it in the app, import and mount the `TimesheetExample` component in your navigator or `app/index.tsx`.
-
-Example quick commands (from project root):
-
-```bash
-# start Expo
-npm start
-
-# If you want to run in Android emulator
-npm run android
-```
-
-Notes:
-- Migrations live in `app/db/index.ts` as an array. Add a new migration object with a higher `version` and SQL statements to evolve schema safely.
-- The helper uses `PRAGMA user_version` so SQLite remembers the current schema version.
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Keep the keystore and its passwords backed up securely; never commit them or
+use the development debug key for a public release. Continue using the same
+release key for future updates, since Android will not install an update signed
+with a different key.

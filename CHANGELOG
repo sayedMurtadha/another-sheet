@@ -7,15 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
 ### Added
-- Initial project setup
 
-### Changed
-
-### Deprecated
-
-### Removed
-
-### Fixed
-
-### Security
+- Clock in and out, track daily totals, and see progress toward daily work-hour
+  requirements.
+- Browse timesheet history by date range; manually add, edit, and delete
+  entries, with support for marking estimated times.
+- View monthly work balances by year and configure normal-day and Ramadan
+  requirements with manually maintained Ramadan date ranges.
+- Export and restore timesheet data using JSON backups, with options for
+  handling overlapping entries.
+- Enable an ongoing Android notification showing the active work timer and
+  daily progress.
+- Build and publish signed Android APKs to GitHub Releases from version tags.
