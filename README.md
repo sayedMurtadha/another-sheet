@@ -25,6 +25,31 @@ On Android, clocking in starts an ongoing notification with the session timer
 and daily-hours progress. Android may ask for notification permission the first
 time; the notification is dismissed when you clock out.
 
+## Android releases
+
+Pushing a version tag such as `v0.1.0` builds a signed Android APK and attaches
+it to the corresponding GitHub Release. Before the first release, add these
+repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_KEYSTORE_BASE64`: base64-encoded release keystore
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password
+- `ANDROID_KEY_ALIAS`: signing key alias
+- `ANDROID_KEY_PASSWORD`: signing key password
+
+Create a keystore with `keytool -genkeypair -v -keystore another-sheet-release.jks -alias another-sheet -keyalg RSA -keysize 2048 -validity 10000`.
+In PowerShell, encode it for the `ANDROID_KEYSTORE_BASE64` secret with
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("another-sheet-release.jks"))`.
+Keep the keystore and its passwords backed up securely.
+
+Use a dedicated, backed-up release keystore; never commit it or use the
+development debug key for public releases. Keep using the same keystore for
+future releases so existing installations can update without losing local data.
+If you have already distributed builds signed with another key, use that key
+instead; Android will not install an update signed with a different key.
+Update the app version in `app.json` and `android/app/build.gradle` (including
+increasing `versionCode`) before tagging. Then push the tag with
+`git push origin v0.1.0`; download the APK from the published GitHub Release.
+
 ## Get started
 
 Database example (expo-sqlite)
