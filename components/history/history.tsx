@@ -1,9 +1,9 @@
-import { ThemedView } from "@/app-example/components/themed-view";
 import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Timesheet } from "@/db/schema/timesheets";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import React, { useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import ManualEntryModalScreen from "../settings/manualEntryModal";
 import useHistory from "./useHistory.hook";

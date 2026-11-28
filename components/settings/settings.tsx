@@ -1,4 +1,4 @@
-import { ThemedView } from "@/app-example/components/themed-view";
+import { ThemedView } from "@/components/themed-view";
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Timesheet } from "@/db/schema/timesheets";
